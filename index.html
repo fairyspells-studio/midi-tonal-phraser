@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>MIDI 旋律分句及音符詞組協作台</title>
+    <style>
+        body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 20px; background-color: #fafafa; color: #333; }
+        h1, h2, h3 { color: #111; }
+        .main-title { border-bottom: 3px solid #28a745; padding-bottom: 10px; margin-bottom: 30px; color: #28a745; }
+        input[type="file"] { margin-bottom: 20px; padding: 10px; background: white; border: 1px solid #ccc; border-radius: 4px; }
+
+        .btn-container { margin-bottom: 10px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        button { padding: 10px 15px; font-size: 14px; cursor: pointer; border: none; border-radius: 4px; color: white; font-weight: bold; transition: background 0.2s; }
+        #downloadBtn { background-color: #007bff; }
+        #gttmBtn { background-color: #28a745; }
+        #exportFinalBtn { background-color: #ffc107; color: #212529; }
+        #downloadFinalBtn { background-color: #17a2b8; }
+
+        /* 亮眼的 Poe 專屬紫色按鈕 */
+        #poeBtn { background-color: #8b5cf6; display: none; text-decoration: none; padding: 10px 15px; font-size: 14px; border-radius: 4px; color: white; font-weight: bold; text-align: center; }
+        #poeBtn:hover { background-color: #7c3aed; }
+
+        button:disabled { background-color: #cccccc !important; color: #666 !important; cursor: not-allowed; }
+
+        textarea { width: 100%; height: 200px; font-family: monospace; padding: 10px; box-sizing: border-box; margin-bottom: 20px; background: white; border: 1px solid #ccc; border-radius: 4px; }
+        .section-title { margin-top: 30px; border-top: 1px solid #ddd; padding-top: 20px; }
+
+        /* GTTM 設定面板樣式 */
+        .gttm-panel { background-color: #fff; padding: 20px; border-radius: 6px; border: 1px solid #e9ecef; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .settings-row { display: flex; gap: 25px; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
+        .setting-input { width: 70px; padding: 8px; font-size: 14px; text-align: center; border: 1px solid #ccc; border-radius: 4px; }
+        .setting-select { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; background-color: white; cursor: pointer; }
+        .setting-item { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: bold; }
+
+        /* 樂句微調工作台（表格樣式） */
+        .workbench { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .workbench th { background-color: #f1f3f5; padding: 12px; font-size: 12px; font-weight: bold; text-align: left; border-bottom: 2px solid #dee2e6; color: #495057; }
+        .workbench td { padding: 12px; border-bottom: 1px solid #dee2e6; vertical-align: middle; }
+        .row-id { font-weight: bold; text-align: center; width: 60px; }
+        .row-count { font-weight: bold; color: #28a745; text-align: center; width: 80px; font-size: 16px; }
+        .row-input { width: 100%; padding: 10px; font-size: 15px; font-family: monospace; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; letter-spacing: 0.5px; }
+        .row-input:focus { border-color: #80bdff; outline: 0; box-shadow: 0 0 0 0.2rem rgba(0,123,255,.25); }
+        .play-btn { background-color: #343a40; padding: 8px 16px; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+        .play-btn:hover { background-color: #212529; }
+    </style>
+</head>
+<body>
+
+    <!-- 頂部工具名稱 -->
+    <h1 class="main-title">MIDI 旋律分句及音符詞組協作台 (Midi-Tonal-Phraser)</h1>
+
+    <h2>步驟一：請選擇 MIDI 檔案 (.mid 或 .midi)</h2>
+    <input type="file" id="filePicker" accept=".mid,.midi">
+
+    <div class="btn-container">
+        <button id="downloadBtn" disabled>一鍵下載原始文字 (.txt)</button>
+    </div>
+
+    <h3>轉換出來的文字結果（工作區域）：</h3>
+    <textarea id="textDisplay" placeholder="轉換後的音樂文字會顯示在這裡..."></textarea>
+
+    <!-- 步驟二區塊 -->
+    <h2 class="section-title">步驟二：智慧分句設定</h2>
+    <div class="gttm-panel">
+        <div class="settings-row">
+            <div class="setting-item">
+                <label for="maxNotesInput">每行音符上限：</label>
+                <input type="number" id="maxNotesInput" class="setting-input" value="8" min="1" max="100">
+            </div>
+            <div class="setting-item">
+                <label for="tempoSelect">歌曲類型（影響斷句呼吸感）：</label>
+                <select id="tempoSelect" class="setting-select">
+                    <option value="0.75">慢歌 / 抒情歌曲</option>
+                    <option value="0.50" selected>中速 / 一般歌曲</option>
+                    <option value="0.25">快歌 / 輕快電音</option>
+                </select>
+            </div>
+        </div>
+        <div class="btn-container">
+            <button id="gttmBtn" disabled>執行 智慧分句 並建立工作台</button>
+        </div>
+    </div>
+
+    <!-- 動態分句工作台區域 -->
+    <h3 id="workbenchTitle" style="display:none;">步驟三：樂句微調工作台（可在框內任意加入「逗號」進行詞組切分）</h3>
+    <table class="workbench" id="workbenchTable" style="display:none;">
+        <thead>
+            <tr>
+                <th style="width: 80px; text-align: center;">LINE NO</th>
+                <th style="width: 100px; text-align: center;">SYLLABLES</th>
+                <th>MUSIC NOTES (SEPARATE BY COMMA)</th>
+                <th style="width: 100px; text-align: center;">ACTION</th>
+            </tr>
+        </thead>
+        <tbody id="workbenchBody">
+            <!-- 由 JavaScript 自動動態生成 -->
+        </tbody>
+    </table>
+
+    <div class="btn-container" style="margin-top: 20px;">
+        <button id="exportFinalBtn" disabled>生成最終樂句結構文字</button>
+        <button id="downloadFinalBtn" disabled>下載最終結果 (.txt)</button>
+        <!-- 前往你的 Poe AI 機器人的紫色連結按鈕 -->
+        <a id="poeBtn" href="https://poe.com/JP_CantoAI_Lyrics" target="_blank">👉 前往 JP_CantoAI_Lyrics 填詞助手</a>
+    </div>
+
+    <h3>最終導出結果：</h3>
+    <textarea id="gttmDisplay" placeholder="最終點擊生成後的結構文字會顯示在這裡..." readonly></textarea>
+
+    <!-- 網頁底部公開分享宣告（Footer） -->
+    <footer style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #dee2e6; text-align: center; color: #6c757d; font-size: 13px; line-height: 1.6;">
+        <p><strong>MIDI 旋律分句及音符詞組協作台 (Midi-Tonal-Phraser)</strong></p>
+
+    </footer>
+
+    <!-- 官方合法公開的免費網路 CDN 連結，取代原來的本地 midi.js 檔案 -->
+    <script src="https://unpkg.com/@tonejs/midi"></script>
+    <script>
+        // 音頻播放核心（Web Audio API 鋼琴模擬器）
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // 音高對應表：將音符名稱 (如 G#3) 快速換算成實體聲音頻率 (Hz)
+        function noteNameToFreq(name) {
+            const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const match = name.trim().match(/^([A-G]#?)(\d+)$/);
+            if (!match) return null;
+            const key = match[1];
+            const octave = parseInt(match[2], 10);
+            const keyIndex = notes.indexOf(key);
+            const midiNumber = (octave + 1) * 12 + keyIndex;
+            return 440 * Math.pow(2, (midiNumber - 69) / 12);
+        }
+
+        // 播放單個鋼琴聲音
+        function playTone(freq, startTime, duration) {
+            if (!freq) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            // 使用三角波模擬溫和的鋼琴琴音
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            // 讓聲音在結束前自然柔和淡出 (Decay)
+            gainNode.gain.setValueAtTime(0.3, startTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        // 播放整行樂句
+        function playLine(noteString) {
+            // 播放時自動忽略逗號，並將所有空白字元精簡
+            const tokens = noteString.replace(/,/g, ' ').trim().split(/\s+/);
+            let timeCursor = audioCtx.currentTime + 0.1;
+
+            tokens.forEach(noteName => {
+                if (!noteName) return;
+                const freq = noteNameToFreq(noteName);
+                if (freq) {
+                    playTone(freq, timeCursor, 0.35); // 每個音按住 0.35 秒
+                    timeCursor += 0.40;               // 間隔 0.4 秒播下一個音
+                }
+            });
+        }
+
+        const filePicker = document.getElementById('filePicker');
+        const textDisplay = document.getElementById('textDisplay');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        const gttmBtn = document.getElementById('gttmBtn');
+        const workbenchTitle = document.getElementById('workbenchTitle');
+        const workbenchTable = document.getElementById('workbenchTable');
+        const workbenchBody = document.getElementById('workbenchBody');
+        const exportFinalBtn = document.getElementById('exportFinalBtn');
+        const downloadFinalBtn = document.getElementById('downloadFinalBtn');
+        const poeBtn = document.getElementById('poeBtn');
+        const gttmDisplay = document.getElementById('gttmDisplay');
+        const maxNotesInput = document.getElementById('maxNotesInput');
+        const tempoSelect = document.getElementById('tempoSelect');
+
+        let currentFileName = "midi_export";
+
+        // 第一部分：原始 MIDI 轉文字
+        filePicker.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            textDisplay.value = "正在讀取檔案中...";
+            gttmDisplay.value = "";
+            workbenchTitle.style.display = "none";
+            workbenchTable.style.display = "none";
+            poeBtn.style.display = "none"; // 隱藏舊的 Poe 按鈕
+            downloadBtn.disabled = true;
+            gttmBtn.disabled = true;
+            exportFinalBtn.disabled = true;
+            downloadFinalBtn.disabled = true;
+
+            currentFileName = file.name.replace(/\.[^/.]+$/, "");
+
+            try {
+                const buffer = await file.arrayBuffer();
+                // 這裡官方 CDN 吐出來的全域變數是大寫的 Midi
+                const parsedMidi = new Midi(buffer);
+
+                let formattedText = `歌曲名稱: ${parsedMidi.name || '未命名'}\n`;
+                formattedText += `總長度: ${parsedMidi.duration.toFixed(2)} 秒\n`;
+                formattedText += `音軌數量: ${parsedMidi.tracks.length}\n\n`;
+
+                parsedMidi.tracks.forEach((track, index) => {
+                    formattedText += `=== 音軌 ${index + 1}: ${track.name || '無名稱'} ===\n`;
+                    if (track.notes.length === 0) {
+                        formattedText += "(此音軌沒有音符)\n\n";
+                        return;
+                    }
+                    track.notes.forEach(note => {
+                        formattedText += `音符: ${note.name.padEnd(4)} | 時間: ${note.time.toFixed(2)}秒 | 持續: ${note.duration.toFixed(2)}秒\n`;
+                    });
+                    formattedText += '\n';
+                });
+
+                textDisplay.value = formattedText;
+                downloadBtn.disabled = false;
+                gttmBtn.disabled = false;
+
+            } catch (err) {
+                textDisplay.value = "讀取 MIDI 檔案失敗: " + err.message;
+                downloadBtn.disabled = true;
+                gttmBtn.disabled = true;
+            }
+        });
+
+        // 原始下載功能
+        downloadBtn.addEventListener('click', () => {
+            const textContent = textDisplay.value;
+            const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+            const tempLink = document.createElement('a');
+            tempLink.href = URL.createObjectURL(blob);
+            tempLink.download = `${currentFileName}.txt`;
+            document.body.appendChild(tempLink);
+            tempLink.click();
+            document.body.removeChild(tempLink);
+        });
+        // 第二部分：執行 GTTM 並渲染工作台
+        gttmBtn.addEventListener('click', () => {
+            const rawText = textDisplay.value;
+            const lines = rawText.split('\n');
+            const notesArray = [];
+
+            let maxNotesLimit = parseInt(maxNotesInput.value, 10);
+            if (isNaN(maxNotesLimit) || maxNotesLimit < 1) maxNotesLimit = 8;
+
+            let userGapThreshold = parseFloat(tempoSelect.value);
+            if (isNaN(userGapThreshold)) userGapThreshold = 0.50;
+
+            const regex = /音符:\s*([A-G]#?\d+)\s*\|\s*時間:\s*([\d.]+)秒\s*\|\s*持續:\s*([\d.]+)秒/;
+
+            lines.forEach(line => {
+                const match = line.match(regex);
+                if (match) {
+                    notesArray.push({
+                        name: match[1],
+                        time: parseFloat(match[2]),
+                        duration: parseFloat(match[3])
+                    });
+                }
+            });
+
+            if (notesArray.length === 0) {
+                alert("找不到有效的音符資訊！請確保工作區域保有『音符: XX | 時間: XX秒 | 持續: XX秒』的格式。");
+                return;
+            }
+
+            // GTTM 智慧分句運算
+            const chunks = [];
+            let currentChunk = [];
+
+            for (let i = 0; i < notesArray.length; i++) {
+                const curr = notesArray[i];
+                if (currentChunk.length > 0) {
+                    const prev = currentChunk[currentChunk.length - 1];
+                    const gap = curr.time - (prev.time + prev.duration);
+                    if (gap > userGapThreshold || currentChunk.length >= maxNotesLimit) {
+                        chunks.push(currentChunk);
+                        currentChunk = [];
+                    }
+                }
+                currentChunk.push(curr);
+            }
+            if (currentChunk.length > 0) chunks.push(currentChunk);
+
+            // 清空舊的工作台內容
+            workbenchBody.innerHTML = "";
+
+            // 動態產生工作台的每一列 (Row)
+            chunks.forEach((chunk, index) => {
+                const noteNames = chunk.map(n => n.name).join(' ');
+                const lineNo = index + 1;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="row-id">${lineNo}</td>
+                    <td class="row-count" id="count-${lineNo}">${chunk.length}</td>
+                    <td>
+                        <input type="text" class="row-input" id="input-${lineNo}" value="${noteNames}">
+                    </td>
+                    <td style="text-align:center;">
+                        <button class="play-btn" onclick="playLine(document.getElementById('input-${lineNo}').value)">🎵 Play</button>
+                    </td>
+                `;
+                workbenchBody.appendChild(tr);
+
+                // 智慧計數監聽：當使用者在輸入框中手動加逗號或增刪音符時，自動更新音符數量
+                const inputEl = tr.querySelector('.row-input');
+                const countEl = tr.querySelector('.row-count');
+
+                inputEl.addEventListener('input', () => {
+                    // 計算總數時自動忽略「逗號」，只去計算乾淨的音符名字
+                    const text = inputEl.value.replace(/,/g, ' ').trim();
+                    const count = text ? text.split(/\s+/).length : 0;
+                    countEl.textContent = count;
+                });
+            });
+
+            // 展開工作台畫面
+            workbenchTitle.style.display = "block";
+            workbenchTable.style.display = "table";
+            exportFinalBtn.disabled = false;
+        });
+
+        // 最終結構生成
+        exportFinalBtn.addEventListener('click', () => {
+            const rows = workbenchBody.querySelectorAll('tr');
+            let finalOutput = "";
+
+            rows.forEach(row => {
+                const lineNo = row.querySelector('.row-id').textContent;
+                const count = row.querySelector('.row-count').textContent;
+                let rawValue = row.querySelector('.row-input').value.trim();
+
+                // 修正多餘空格，讓輸出極致乾淨
+                rawValue = rawValue.replace(/\s+/g, ' ');
+                // 修正逗號前後的多餘空白，完美貼合規範
+                rawValue = rawValue.replace(/\s*,\s*/g, ', ');
+
+                finalOutput += `Line ${lineNo} [${count}] ${rawValue}\n`;
+            });
+
+            gttmDisplay.value = finalOutput;
+            downloadFinalBtn.disabled = false;
+            poeBtn.style.display = "inline-block"; // 順利導出結構後，秀出直達 Poe 填詞機器人的按鈕！
+        });
+
+        // 下載最終結果
+        downloadFinalBtn.addEventListener('click', () => {
+            const textContent = gttmDisplay.value;
+            const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+            const tempLink = document.createElement('a');
+            tempLink.href = URL.createObjectURL(blob);
+            tempLink.download = `${currentFileName}_Final_Structure.txt`;
+            document.body.appendChild(tempLink);
+            tempLink.click();
+            document.body.removeChild(tempLink);
+        });
+    </script>
+</body>
+</html>
