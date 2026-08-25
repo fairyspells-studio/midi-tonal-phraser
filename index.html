@@ -16,7 +16,7 @@
         #exportFinalBtn { background-color: #ffc107; color: #212529; }
         #downloadFinalBtn { background-color: #17a2b8; }
 
-        /* 亮眼的 Poe 專屬紫色按鈕 */
+        /* 亮眼的 Poe 專專屬紫色按鈕 */
         #poeBtn { background-color: #8b5cf6; display: none; text-decoration: none; padding: 10px 15px; font-size: 14px; border-radius: 4px; color: white; font-weight: bold; text-align: center; }
         #poeBtn:hover { background-color: #7c3aed; }
 
@@ -31,6 +31,11 @@
         .setting-input { width: 70px; padding: 8px; font-size: 14px; text-align: center; border: 1px solid #ccc; border-radius: 4px; }
         .setting-select { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; background-color: white; cursor: pointer; }
         .setting-item { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: bold; }
+
+        /* 更新：完美符合圖片外觀的輸入欄位組合樣式 */
+        .input-group { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: bold; color: #333; }
+        .custom-input { padding: 8px 12px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; width: 200px; box-sizing: border-box; color: #333; }
+        .custom-input::placeholder { color: #aaa; }
 
         /* 樂句微調工作台（表格樣式） */
         .workbench { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
@@ -98,8 +103,20 @@
     </table>
 
     <div class="btn-container" style="margin-top: 20px;">
+        <!-- 更新：依照圖片設計排版的輸入區塊 -->
+        <div class="input-group">
+            <span>風格：</span>
+            <input type="text" id="styleInput" class="custom-input" placeholder="例如：林夕風、搖滾風">
+        </div>
+        <div class="input-group">
+            <span>主題：</span>
+            <input type="text" id="topicInput" class="custom-input" placeholder="例如：失戀、(歌詞描述)">
+        </div>
+
         <button id="exportFinalBtn" disabled>生成最終樂句結構文字</button>
         <button id="downloadFinalBtn" disabled>下載最終結果 (.txt)</button>
+        <button id="copyFinalBtn" disabled style="background-color: #6c757d;">複製最終結果</button>
+
         <!-- 前往你的 Poe AI 機器人的紫色連結按鈕 -->
         <a id="poeBtn" href="https://poe.com/JP_CantoAI_Lyrics" target="_blank">👉 前往 JP_CantoAI_Lyrics 填詞助手</a>
     </div>
@@ -110,7 +127,7 @@
     <!-- 網頁底部公開分享宣告（Footer） -->
     <footer style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #dee2e6; text-align: center; color: #6c757d; font-size: 13px; line-height: 1.6;">
         <p><strong>MIDI 旋律分句及音符詞組協作台 (Midi-Tonal-Phraser)</strong></p>
-
+        <p>© Fairyspells Studio 2026</p>
     </footer>
 
     <!-- 官方合法公開的免費網路 CDN 連結，取代原來的本地 midi.js 檔案 -->
@@ -178,10 +195,15 @@
         const workbenchBody = document.getElementById('workbenchBody');
         const exportFinalBtn = document.getElementById('exportFinalBtn');
         const downloadFinalBtn = document.getElementById('downloadFinalBtn');
+        const copyFinalBtn = document.getElementById('copyFinalBtn');
         const poeBtn = document.getElementById('poeBtn');
         const gttmDisplay = document.getElementById('gttmDisplay');
         const maxNotesInput = document.getElementById('maxNotesInput');
         const tempoSelect = document.getElementById('tempoSelect');
+
+        // 取得新增的輸入框節點
+        const styleInput = document.getElementById('styleInput');
+        const topicInput = document.getElementById('topicInput');
 
         let currentFileName = "midi_export";
 
@@ -204,7 +226,6 @@
 
             try {
                 const buffer = await file.arrayBuffer();
-                // 這裡官方 CDN 吐出來的全域變數是大寫的 Midi
                 const parsedMidi = new Midi(buffer);
 
                 let formattedText = `歌曲名稱: ${parsedMidi.name || '未命名'}\n`;
@@ -314,12 +335,10 @@
                 `;
                 workbenchBody.appendChild(tr);
 
-                // 智慧計數監聽：當使用者在輸入框中手動加逗號或增刪音符時，自動更新音符數量
                 const inputEl = tr.querySelector('.row-input');
                 const countEl = tr.querySelector('.row-count');
 
                 inputEl.addEventListener('input', () => {
-                    // 計算總數時自動忽略「逗號」，只去計算乾淨的音符名字
                     const text = inputEl.value.replace(/,/g, ' ').trim();
                     const count = text ? text.split(/\s+/).length : 0;
                     countEl.textContent = count;
@@ -332,19 +351,20 @@
             exportFinalBtn.disabled = false;
         });
 
-        // 最終結構生成
+        // 最終結構生成（已修改：在最前方加入風格與主題/描述）
         exportFinalBtn.addEventListener('click', () => {
             const rows = workbenchBody.querySelectorAll('tr');
-            let finalOutput = "";
+
+            // 第一行放風格，第二行放主題或描述
+            let finalOutput = `風格: ${styleInput.value.trim()}\n`;
+            finalOutput += `主題: ${topicInput.value.trim()}\n`;
 
             rows.forEach(row => {
                 const lineNo = row.querySelector('.row-id').textContent;
                 const count = row.querySelector('.row-count').textContent;
                 let rawValue = row.querySelector('.row-input').value.trim();
 
-                // 修正多餘空格，讓輸出極致乾淨
                 rawValue = rawValue.replace(/\s+/g, ' ');
-                // 修正逗號前後的多餘空白，完美貼合規範
                 rawValue = rawValue.replace(/\s*,\s*/g, ', ');
 
                 finalOutput += `Line ${lineNo} [${count}] ${rawValue}\n`;
@@ -352,7 +372,8 @@
 
             gttmDisplay.value = finalOutput;
             downloadFinalBtn.disabled = false;
-            poeBtn.style.display = "inline-block"; // 順利導出結構後，秀出直達 Poe 填詞機器人的按鈕！
+            copyFinalBtn.disabled = false; // 解除禁用，讓按鈕可以點擊
+            poeBtn.style.display = "inline-block";
         });
 
         // 下載最終結果
@@ -366,6 +387,27 @@
             tempLink.click();
             document.body.removeChild(tempLink);
         });
+
+        // 新增：一鍵複製最終結果功能
+        copyFinalBtn.addEventListener('click', () => {
+            const textToCopy = gttmDisplay.value;
+
+            // 使用瀏覽器內建的剪貼簿 API
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                // 複製成功後的提示，並在 2 秒後復原按鈕文字
+                const originalText = copyFinalBtn.textContent;
+                copyFinalBtn.textContent = "✓ 已複製！";
+                copyFinalBtn.style.backgroundColor = "#28a745"; // 變成綠色提示
+
+                setTimeout(() => {
+                    copyFinalBtn.textContent = originalText;
+                    copyFinalBtn.style.backgroundColor = "#6c757d"; // 變回原本的灰色
+                }, 2000);
+            }).catch(err => {
+                alert("複製失敗，請手動全選複製：" + err);
+            });
+        });
+  
     </script>
 </body>
 </html>
